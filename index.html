@@ -17,6 +17,7 @@ button,input,select,textarea,.btn{font:inherit;color:inherit;background:var(--ca
 button,.btn{cursor:pointer}
 a.btn{text-decoration:none}
 #bar{margin-top:10px}
+.sortable-ghost{opacity:.35}
 .film.sel .poster{outline:4px solid var(--acc)}
 .primary,button[aria-pressed=true],a[aria-current=page]{background:var(--acc);color:var(--on);border-color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -24,7 +25,7 @@ a.btn{text-decoration:none}
 #stats,.mut{color:var(--mut)}
 #msg{min-height:1.5em;margin:10px 0}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
-.film{padding:0;border:0;background:none;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.film{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
 .poster{aspect-ratio:2/3;width:100%;border-radius:8px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;text-align:center;color:var(--mut)}
 .poster img{width:100%;height:100%;object-fit:cover}.poster span{padding:10px;overflow-wrap:anywhere}
 .film b{line-height:1.3}.film small{color:var(--mut)}.star{color:var(--star);font-weight:600}
@@ -59,7 +60,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <button data-f="want" aria-pressed="false">İzleyeceklerim</button>
   <input id="q" type="search" placeholder="Ad veya notlarda ara" aria-label="Ara">
   <select id="sort" aria-label="Sıralama">
-    <option value="added">Son eklenen</option><option value="title">Ada göre</option>
+    <option value="custom">Sıralamam</option><option value="added">Ekleme tarihi</option><option value="title">Ada göre</option>
     <option value="rating">Puanıma göre</option><option value="year">Yıla göre</option>
   </select>
   <button id="selBtn" aria-pressed="false">Seç</button>
@@ -68,6 +69,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <b id="selCount"></b>
   <button id="selAll">Görünenlerin tümünü seç</button>
   <button id="selNone">Seçimi temizle</button>
+  <button id="selTop">En başa al</button>
   <button id="selMove"></button>
   <button id="selDel">Seçilenleri sil</button>
 </div>
@@ -89,6 +91,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <label for="eYear">Yıl</label><input id="eYear" inputmode="numeric" maxlength="4">
   <label for="eStatus">Durum</label><select id="eStatus"><option value="watched">İzledim</option><option value="want">İzleyeceğim</option></select>
   <label for="eRating">Puanım</label><select id="eRating"></select>
+  <label for="ePos">Listedeki sırası (1 = en baş)</label><input id="ePos" type="number" min="1">
   <label for="eAdded">Ekleme tarihi</label><input id="eAdded" type="date">
   <label for="eNote">Notlarım</label><textarea id="eNote" rows="4"></textarea>
   <label for="ePoster">Afiş adresi (https)</label><input id="ePoster">
@@ -119,13 +122,14 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <div class="row end"><button id="fill">Eksik afişleri tamamla</button><button data-close>Kapat</button><button class="primary" id="saveKey">Kaydet</button></div>
 </dialog>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.6/Sortable.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const STORE='filmDefterim', KEY='filmDefterimKey';
 const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 let films=[], broken=false;
 try{films=JSON.parse(read(STORE,'[]')).map(clean).filter(Boolean)}catch{broken=true}
-let filter='all', editing=null, found=[];
+let sortable=null, filter='all', editing=null, found=[];
 let page=location.hash==='#diziler'?'tv':'movie', selecting=false, visible=[];
 const selected=new Set(), word=()=>page==='tv'?'dizi':'film';
 
@@ -152,19 +156,19 @@ function render(){
   const q=$('q').value.toLocaleLowerCase('tr'),s=$('sort').value;
   const mine=films.filter(f=>f.type===page);
   const list=visible=mine.filter(f=>(filter==='all'||f.status===filter)&&(f.title+' '+f.note).toLocaleLowerCase('tr').includes(q))
-    .sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'tr'):s==='rating'?b.rating-a.rating:s==='year'?(+b.year)-(+a.year):b.added.localeCompare(a.added));
+    .sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'tr'):s==='rating'?b.rating-a.rating:s==='year'?(+b.year)-(+a.year):s==='added'?b.added.localeCompare(a.added):0);
   const w=mine.filter(f=>f.status==='watched').length;
   $('stats').textContent=`${w} izlendi · ${mine.length-w} sırada`;
   document.querySelectorAll('[data-page]').forEach(a=>{const on=a.dataset.page===page;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   $('addBtn').textContent=page==='tv'?'Dizi ekle':'Film ekle';
   $('bar').hidden=!selecting;$('selBtn').setAttribute('aria-pressed',selecting);$('selBtn').textContent=selecting?'Seçimi bitir':'Seç';
   $('selCount').textContent=`${selected.size} seçili`;$('selMove').textContent=page==='tv'?'Filmlere taşı':'Dizilere taşı';
-  $('selMove').disabled=$('selDel').disabled=!selected.size;$('selDel').textContent='Seçilenleri sil';
+  $('selTop').disabled=$('selMove').disabled=$('selDel').disabled=!selected.size;$('selDel').textContent='Seçilenleri sil';
   $('grid').replaceChildren(...list.map(f=>{
     const p=el('div',{className:'poster'});
-    if(f.poster){const img=el('img',{src:f.poster,alt:'',loading:'lazy'});img.onerror=()=>p.replaceChildren(el('span',{textContent:f.title}));p.append(img)}
+    if(f.poster){const img=el('img',{src:f.poster,alt:'',loading:'lazy',draggable:false});img.onerror=()=>p.replaceChildren(el('span',{textContent:f.title}));p.append(img)}
     else p.append(el('span',{textContent:f.title}));
-    const b=el('button',{className:'film'+(selected.has(f.id)?' sel':''),onclick:()=>{
+    const b=el('div',{tabIndex:0,role:'button',onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click()}},className:'film'+(selected.has(f.id)?' sel':''),onclick:()=>{
         if(!selecting)return openEdit(f);
         selected.has(f.id)?selected.delete(f.id):selected.add(f.id);render();
         $('grid').querySelector(`[data-id="${CSS.escape(f.id)}"]`)?.focus();
@@ -173,19 +177,23 @@ function render(){
       el('span',{className:f.rating?'star':'mut',textContent:f.rating?`★ ${f.rating}/10`:(f.status==='want'?'İzleyeceğim':'Puan yok')}),
       el('small',{textContent:'Eklendi: '+f.added.split('-').reverse().join('.')}));
     b.dataset.id=f.id;
-    if(selecting){b.setAttribute('aria-pressed',selected.has(f.id));b.style.color='inherit';b.style.background='none';
-      b.prepend(el('small',{textContent:selected.has(f.id)?'✓ Seçildi':'Seçmek için dokun'}))}
+    if(selecting){b.setAttribute('aria-pressed',selected.has(f.id));b.prepend(el('small',{textContent:selected.has(f.id)?'✓ Seçildi':'Seçmek için dokun'}))}
     if(f.note)b.append(el('small',{textContent:f.note.length>70?f.note.slice(0,70)+'…':f.note}));
     return b;
   }));
+  sortable?.option('disabled',s!=='custom'||selecting);
   if(!list.length)$('grid').append(el('p',{className:'mut',textContent:mine.length?`Bu görünümde ${word()} yok.`:`Henüz ${word()} yok. "${$('addBtn').textContent}" ya da "İçe aktar" ile başla.`}));
 }
 
+function placeAt(f,pos){
+  const target=films.filter(x=>x.type===f.type)[pos-1];
+  films.splice(target?films.indexOf(target):films.length,0,f);
+}
 function openEdit(f){
   editing=f;
   const v=f||{type:page,title:'',year:'',status:filter==='want'?'want':'watched',rating:0,added:today(),note:'',poster:'',imdb:''};
   $('eType').value=v.type;$('eTitle').value=v.title;$('eYear').value=v.year;$('eStatus').value=v.status;$('eRating').value=v.rating;
-  $('eAdded').value=v.added;$('eNote').value=v.note;$('ePoster').value=v.poster;$('eFile').value='';
+  $('eAdded').value=v.added;$('ePos').value=f?films.filter(x=>x.type===f.type).indexOf(f)+1:1;$('eNote').value=v.note;$('ePoster').value=v.poster;$('eFile').value='';
   $('eLink').hidden=!v.imdb;if(v.imdb)$('eLink').href=`https://www.imdb.com/title/${v.imdb}/`;
   $('del').hidden=!f;$('del').textContent='Sil';$('edit').showModal();
 }
@@ -200,7 +208,11 @@ $('save').onclick=()=>{
   const f=clean({...editing,type:$('eType').value,title:$('eTitle').value.trim(),year:$('eYear').value.trim(),status:$('eStatus').value,
     rating:$('eRating').value,added:$('eAdded').value,note:$('eNote').value,poster:$('ePoster').value.trim()});
   if(!f){$('eTitle').focus();return}
-  if(editing)films[films.indexOf(editing)]=f;else films.push(f);
+  const old=editing?films.indexOf(editing):-1;
+  const oldPos=editing?films.filter(x=>x.type===editing.type).indexOf(editing)+1:0;
+  const pos=Math.max(1,Math.round(+$('ePos').value||1));
+  if(editing&&pos===oldPos)films[old]=f;
+  else{if(editing)films.splice(old,1);placeAt(f,pos)}
   persist();$('edit').close();render();
 };
 $('del').onclick=()=>{
@@ -232,7 +244,7 @@ async function search(){
       for(const [st,lab] of [['watched','İzledim'],['want','İzleyeceğim']])row.append(el('button',{textContent:lab,onclick:async()=>{
         try{d.imdb=(await tmdb(`/${type}/${m.id}/external_ids`)).imdb_id||''}catch{}
         if(films.some(f=>same(f,clean(d)))){row.replaceChildren(el('span',{textContent:`${d.title} zaten listede.`}));return}
-        films.push(clean({...d,status:st}));persist();render();row.replaceChildren(el('span',{textContent:`${d.title} eklendi.`}));
+        films.unshift(clean({...d,status:st}));persist();render();row.replaceChildren(el('span',{textContent:`${d.title} eklendi.`}));
       }}));
       return row;
     }));
@@ -311,7 +323,7 @@ $('all').onclick=()=>{boxes().forEach(b=>b.checked=true);counter()};
 $('none').onclick=()=>{boxes().forEach(b=>b.checked=false);counter()};
 $('doImport').onclick=()=>{
   const pick=boxes().filter(b=>b.checked).map(b=>found[b.dataset.i]);if(!pick.length)return;
-  for(const f of pick)films.push(incoming(f));
+  films.unshift(...pick.map(incoming));
   const ok=persist();found=[];preview();$('imp').close();render();
   if(ok){say(`${pick.length} film aktarıldı.`);if(read(KEY,''))fill()}
 };
@@ -334,12 +346,24 @@ $('q').oninput=reset;$('sort').onchange=render;
 $('selBtn').onclick=()=>{selecting=!selecting;reset()};
 $('selAll').onclick=()=>{visible.forEach(f=>selected.add(f.id));render()};
 $('selNone').onclick=reset;
+$('selTop').onclick=()=>{const n=selected.size;films=[...films.filter(f=>selected.has(f.id)),...films.filter(f=>!selected.has(f.id))];
+  $('sort').value='custom';if(persist())say(`${n} kayıt en başa alındı.`);selecting=false;reset()};
 $('selMove').onclick=()=>{const n=selected.size,to=page==='tv'?'movie':'tv';films.forEach(f=>{if(selected.has(f.id)){f.type=to;f.tmdb=0}});
   if(persist())say(`${n} kayıt taşındı.`);selecting=false;reset()};
 $('selDel').onclick=()=>{
   if(!$('selDel').textContent.startsWith('Emin')){$('selDel').textContent=`Emin misin? ${selected.size} kaydı sil`;return}
   const n=selected.size;films=films.filter(f=>!selected.has(f.id));
   if(persist())say(`${n} kayıt silindi.`);selecting=false;reset()};
+if(window.Sortable)sortable=Sortable.create($('grid'),{draggable:'.film',animation:150,delay:250,delayOnTouchOnly:true,
+  forceFallback:true,fallbackTolerance:5,scroll:true,scrollSensitivity:90,scrollSpeed:18,
+  onEnd:e=>{
+    if(e.oldIndex===e.newIndex)return;
+    const byId=id=>films.find(f=>f.id===id), moved=byId(e.item.dataset.id), down=e.newIndex>e.oldIndex;
+    const near=byId((down?e.item.previousElementSibling:e.item.nextElementSibling)?.dataset.id);
+    if(moved&&near){films.splice(films.indexOf(moved),1);films.splice(films.indexOf(near)+(down?1:0),0,moved);persist()}
+    render();
+  }});
+else say('Sürükleyip sıralama yüklenemedi. Sırayı düzenleme penceresinden değiştirebilirsin.');
 window.onhashchange=()=>{page=location.hash==='#diziler'?'tv':'movie';selecting=false;say('');reset()};
 render();
 if(broken)say('Kayıtlı veri okunamadı; üzerine yazılmayacak.');
