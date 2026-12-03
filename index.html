@@ -252,38 +252,35 @@ async function fill(){
       let m;
       if(f.imdb){const r=await tmdb('/find/'+f.imdb,{external_source:'imdb_id'});m=r.movie_results[0];if(!m&&r.tv_results[0]){m=r.tv_results[0];f.type='tv';persist();render()}}
       else{const r=(await tmdb('/search/'+f.type,{query:f.title,[f.type==='tv'?'first_air_date_year':'year']:f.year})).results;m=r[0]}
-      if(m){const d=fromTmdb(m);if(d.poster){f.poster=d.poster;f.year=f.year||d.year;f.tmdb=f.tmdb||d.tmdb;n++;if(!persist())break;render()}}
+      if(m){const d=fromTmdb(m);if(d.poster){f.poster=d.poster;f.year=f.year||d.year;f.tmdb=f.tmdb||d.tmdb;n++;if(!persist())break;if(n%20===0)render()}}
     }
-    say(`${n} afiş eklendi, ${todo.length-n} film afişsiz kaldı.`);
+    render();say(`${n} afiş eklendi, ${todo.length-n} kayıt afişsiz kaldı.`);
   }catch(e){say(e.message)}
   filling=false;
 }
 
-/* turkcealtyazi film adresleri /mov/<IMDb no>/<ad>.html biçimindedir */
+/* turkcealtyazi: yalnızca liste tablosu okunur, yan sütundaki filmler alınmaz */
 function parseSite(html){
-  const doc=new DOMParser().parseFromString(html,'text/html'),map=new Map();
-  const idOf=a=>(a.getAttribute('href')||'').match(/\/mov\/(\d{6,9})\/([^\/?#]*)/);
-  for(const a of doc.querySelectorAll('a[href*="/mov/"]')){
-    const m=idOf(a);if(!m)continue;
-    const text=(a.textContent.trim()||a.title||a.querySelector('img')?.alt||'').replace(/\s+/g,' ').trim();
-    let year=(text+' '+a.title).match(/\((19|20)\d\d/)?.[0].slice(1)||'';
-    for(let p=a.parentElement,d=0;!year&&p&&d<3;p=p.parentElement,d++){
-      if(new Set([...p.querySelectorAll('a[href*="/mov/"]')].map(x=>idOf(x)?.[1])).size>1)break;
-      year=p.textContent.match(/\(((19|20)\d\d)/)?.[1]||'';
-    }
-    const old=map.get(m[1])||{imdb:'tt'+m[1],title:'',year:'',slug:m[2]};
-    const title=text.replace(/\s*\((19|20)\d\d[^)]*\)\s*/,' ').trim();
-    if(title.length>old.title.length)old.title=title;
-    old.year=old.year||year;map.set(m[1],old);
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const tv=/is=slist/.test(doc.querySelector('.toptabs a.selected')?.getAttribute('href')||'');
+  const out=[];
+  for(const tr of doc.querySelectorAll('table.forumline tr')){
+    const link=[...tr.querySelectorAll('a[href*="/mov/"]')].find(a=>a.textContent.trim());
+    const id=link?.getAttribute('href').match(/\/mov\/(\d{6,9})\//)?.[1];
+    if(!id)continue;
+    const year=tr.cells[1]?.textContent.match(/\(((?:19|20)\d\d)[^()]*\)\s*$/)?.[1]||'';
+    const f={imdb:'tt'+id,title:link.textContent.trim(),year};
+    if(tv)f.type='tv';
+    out.push(f);
   }
-  return [...map.values()].map(({slug,...f})=>({...f,title:f.title||slug.replace(/\.html$/,'').replace(/-/g,' ')}));
+  return out;
 }
 function decode(buf){
   const head=new TextDecoder('latin1').decode(buf.slice(0,4000));
   const cs=head.match(/charset=["']?([\w-]+)/i)?.[1]||'utf-8';
   try{return new TextDecoder(cs).decode(buf)}catch{return new TextDecoder().decode(buf)}
 }
-const incoming=f=>clean(f.backup?f:{...f,type:$('impType').value,status:$('impStatus').value});
+const incoming=f=>clean(f.backup?f:{type:$('impType').value,...f,status:$('impStatus').value});
 function preview(){
   $('preview').replaceChildren(...found.map((f,i)=>{
     const dup=films.some(x=>same(x,incoming(f)));
@@ -299,7 +296,7 @@ $('files').onchange=async()=>{
   for(const file of $('files').files){
     try{
       const buf=await file.arrayBuffer();
-      if(/\.json$/i.test(file.name)){const j=JSON.parse(new TextDecoder().decode(buf));addFound(j.map(f=>({...f,backup:true})))}
+      if(/\.json$/i.test(file.name)){const j=JSON.parse(new TextDecoder().decode(buf));addFound(j.map(f=>({...f,backup:'status' in f})))}
       else{const r=parseSite(decode(buf));if(!r.length)bad.push(file.name);addFound(r)}
     }catch{bad.push(file.name)}
   }
