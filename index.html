@@ -48,6 +48,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
     <button id="impBtn">İçe aktar</button>
     <button id="expBtn">Yedek indir</button>
     <button id="setBtn">Afiş ayarı</button>
+    <button id="authBtn">Google ile giriş</button>
   </div>
 </header>
 <nav class="row" style="margin-bottom:12px">
@@ -73,6 +74,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <button id="selMove"></button>
   <button id="selDel">Seçilenleri sil</button>
 </div>
+<div id="syncState" class="mut" role="status" style="margin-top:8px"></div>
 <div id="msg" class="mut" role="status"></div>
 <div id="grid"></div>
 </main>
@@ -118,11 +120,14 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <h2>Afiş ayarı</h2>
   <p>Afişler ve film araması <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">TMDB</a> üzerinden gelir. Ücretsiz üye ol, Ayarlar → API bölümünden anahtar al ve buraya yapıştır.</p>
   <label for="key">API anahtarı veya erişim jetonu</label><input id="key" autocomplete="off">
-  <p class="mut">Anahtar yalnızca bu tarayıcıda saklanır ve yedeğe eklenmez. Bu uygulama TMDB API'sini kullanır; TMDB tarafından onaylanmış veya desteklenmiş değildir.</p>
+  <p class="mut">Giriş yaptıysan anahtar kendi hesabınla cihazların arasında eşitlenir; yedeğe eklenmez. Bu uygulama TMDB API'sini kullanır; TMDB tarafından onaylanmış veya desteklenmiş değildir.</p>
   <div class="row end"><button id="fill">Eksik afişleri tamamla</button><button data-close>Kapat</button><button class="primary" id="saveKey">Kaydet</button></div>
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.6/Sortable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const STORE='filmDefterim', KEY='filmDefterimKey';
@@ -140,13 +145,29 @@ function clean(f){
   return {id:String(f.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8)),title:String(f.title).trim(),type:f.type==='tv'?'tv':'movie',
     year:/^\d{4}$/.test(f.year)?String(f.year):'',status:f.status==='want'?'want':'watched',
     rating:Math.min(10,Math.max(0,Math.round(+f.rating||0))),note:String(f.note||''),poster:okPoster(f.poster),
-    imdb:/^tt\d+$/.test(f.imdb)?f.imdb:'',tmdb:+f.tmdb||0,added:/^\d{4}-\d\d-\d\d/.test(f.added)?f.added.slice(0,10):today()};
+    imdb:/^tt\d+$/.test(f.imdb)?f.imdb:'',tmdb:+f.tmdb||0,order:Number.isFinite(f.order)?f.order:null,added:/^\d{4}-\d\d-\d\d/.test(f.added)?f.added.slice(0,10):today()};
 }
-function persist(){
+/* Her kayda sıra numarası verir; mümkün olduğunca yalnızca yeri değişenlerinki değişir */
+function assignOrder(){
+  const tail=[],prev=[];
+  films.forEach((f,i)=>{if(!Number.isFinite(f.order))return;let lo=0,hi=tail.length;
+    while(lo<hi){const m=lo+hi>>1;films[tail[m]].order<f.order?lo=m+1:hi=m}prev[i]=tail[lo-1];tail[lo]=i});
+  const keep=new Set();for(let i=tail.at(-1);i!==undefined;i=prev[i])keep.add(i);
+  for(let i=0;i<films.length;){
+    if(keep.has(i)){i++;continue}
+    let j=i;while(j<films.length&&!keep.has(j))j++;
+    const lo=films[i-1]?.order,hi=films[j]?.order,n=j-i;
+    for(let k=0;k<n;k++)films[i+k].order=lo===undefined?(hi===undefined?k*1000:hi-1000*(n-k)):hi===undefined?lo+1000*(k+1):lo+(hi-lo)*(k+1)/(n+1);
+    i=j;
+  }
+  if(films.some((f,i)=>i&&!(f.order>films[i-1].order)))films.forEach((f,i)=>f.order=i*1000);
+}
+function saveLocal(){
   if(broken){say('Kayıtlı veri okunamadı; üzerine yazılmadı.');return false}
-  try{localStorage.setItem(STORE,JSON.stringify(films));return true}
+  try{localStorage.setItem(STORE,JSON.stringify(films));localStorage.setItem(STATE,JSON.stringify(sync));return true}
   catch{say('Kaydedilemedi: tarayıcı depolaması dolu veya kapalı. Hemen "Yedek indir"e bas.');return false}
 }
+function persist(){assignOrder();const ok=saveLocal();push();return ok}
 function say(t){$('msg').textContent=t}
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const same=(a,b)=>(a.imdb&&a.imdb===b.imdb)||(a.type===b.type&&a.tmdb&&a.tmdb===b.tmdb)||
@@ -209,6 +230,7 @@ $('save').onclick=()=>{
     rating:$('eRating').value,added:$('eAdded').value,note:$('eNote').value,poster:$('ePoster').value.trim()});
   if(!f){$('eTitle').focus();return}
   const old=editing?films.indexOf(editing):-1;
+  if(old<0)editing=null;
   const oldPos=editing?films.filter(x=>x.type===editing.type).indexOf(editing)+1:0;
   const pos=Math.max(1,Math.round(+$('ePos').value||1));
   if(editing&&pos===oldPos)films[old]=f;
@@ -217,7 +239,7 @@ $('save').onclick=()=>{
 };
 $('del').onclick=()=>{
   if($('del').textContent==='Sil'){$('del').textContent='Emin misin? Sil';return}
-  films.splice(films.indexOf(editing),1);persist();$('edit').close();render();
+  const i=films.indexOf(editing);if(i>=0)films.splice(i,1);persist();$('edit').close();render();
 };
 
 async function tmdb(path,params={}){
@@ -292,7 +314,7 @@ function decode(buf){
   const cs=head.match(/charset=["']?([\w-]+)/i)?.[1]||'utf-8';
   try{return new TextDecoder(cs).decode(buf)}catch{return new TextDecoder().decode(buf)}
 }
-const incoming=f=>clean(f.backup?f:{type:$('impType').value,...f,status:$('impStatus').value});
+const incoming=f=>clean({...(f.backup?f:{type:$('impType').value,...f,status:$('impStatus').value}),order:null});
 function preview(){
   $('preview').replaceChildren(...found.map((f,i)=>{
     const dup=films.some(x=>same(x,incoming(f)));
@@ -336,7 +358,7 @@ $('impType').onchange=preview;
 $('addBtn').onclick=()=>{$('addTitle').textContent=$('addBtn').textContent;$('term').placeholder=$('term').ariaLabel=page==='tv'?'Dizi adı':'Film adı';$('term').value='';$('results').textContent='';$('add').showModal()};
 $('impBtn').onclick=()=>{found=[];$('files').value='';$('impType').value=page;preview();$('imp').showModal()};
 $('setBtn').onclick=()=>{$('key').value=read(KEY,'');$('set').showModal()};
-$('saveKey').onclick=()=>{try{localStorage.setItem(KEY,$('key').value.trim());say('Anahtar kaydedildi.')}catch{say('Anahtar kaydedilemedi.')}$('set').close()};
+$('saveKey').onclick=()=>{try{localStorage.setItem(KEY,$('key').value.trim());say('Anahtar kaydedildi.');pushKey()}catch{say('Anahtar kaydedilemedi.')}$('set').close()};
 $('fill').onclick=()=>{$('set').close();fill()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
@@ -367,6 +389,95 @@ else say('Sürükleyip sıralama yüklenemedi. Sırayı düzenleme penceresinden
 window.onhashchange=()=>{page=location.hash==='#diziler'?'tv':'movie';selecting=false;say('');reset()};
 render();
 if(broken)say('Kayıtlı veri okunamadı; üzerine yazılmayacak.');
+
+/* ---- Cihazlar arası eşitleme (Firebase) ---- */
+const firebaseConfig={apiKey:"AIzaSyBG5u3rtyC86b1T7ozxbHYtBsTczSUuX0o",authDomain:"filmdefterim-6cd7e.firebaseapp.com",
+  projectId:"filmdefterim-6cd7e",storageBucket:"filmdefterim-6cd7e.firebasestorage.app",
+  messagingSenderId:"271131201873",appId:"1:271131201873:web:292b33c134fa4956204370"};
+const STATE='filmDefterimSync';
+/* shadow: bulutta olduğu bilinen her kaydın özeti. Yalnızca farklar gönderilir. */
+let sync={uid:'',merged:false,since:[0,0],shadow:{}};
+try{if(read(STORE,null)!==null)sync={...sync,...JSON.parse(read(STATE,'{}'))}}catch{}
+let db=null,user=null,ready=false,stops=[];
+const inflight=new Map();
+function hash(f){const s=JSON.stringify(clean(f));let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)^c}return `${a>>>0}.${b>>>0}.${s.length}`}
+function status(t){$('syncState').textContent=t}
+function push(){
+  if(!ready||broken)return;
+  const col=db.collection(`users/${user.uid}/films`),stamp=firebase.firestore.FieldValue.serverTimestamp();
+  const jobs=[],here=new Set();
+  for(const f of films){here.add(f.id);const h=hash(f);if(sync.shadow[f.id]!==h&&inflight.get(f.id)!==h)jobs.push([f.id,h,{...clean(f),deleted:false}])}
+  for(const id in sync.shadow)if(!here.has(id)&&inflight.get(id)!=='x')jobs.push([id,'x',{deleted:true}]);
+  for(let i=0;i<jobs.length;i+=100){
+    const part=jobs.slice(i,i+100),batch=db.batch(),owner=sync;
+    for(const [id,h,data] of part){inflight.set(id,h);batch.set(col.doc(id),{...data,updatedAt:stamp})}
+    status('Eşitleniyor…');
+    batch.commit().then(()=>{
+      for(const [id,h] of part){if(inflight.get(id)!==h)continue;inflight.delete(id);if(h==='x')delete owner.shadow[id];else owner.shadow[id]=h}
+      saveLocal();if(!inflight.size)status('Eşitlendi');
+    }).catch(e=>{for(const [id] of part)inflight.delete(id);status('Eşitleme hatası: '+e.code)});
+  }
+}
+function receive(snap){
+  if(!ready&&snap.metadata.fromCache){status('Buluta bağlanılıyor…');return}
+  const first=!sync.merged,mine=new Map(films.map(f=>[f.id,f])),gone=new Set(),added=[];
+  let changed=false;
+  for(const doc of snap.docs){
+    if(doc.metadata.hasPendingWrites)continue;
+    const d=doc.data(),t=d.updatedAt,id=doc.id;
+    if(t&&(t.seconds>sync.since[0]||(t.seconds===sync.since[0]&&t.nanoseconds>sync.since[1])))sync.since=[t.seconds,t.nanoseconds];
+    if(d.deleted){delete sync.shadow[id];if(mine.has(id)){gone.add(id);changed=true}continue}
+    const f=clean({...d,id});if(!f)continue;
+    const h=hash(f);if(sync.shadow[id]===h)continue;
+    sync.shadow[id]=h;
+    const old=mine.get(id);
+    if(old){if(hash(old)!==h){Object.assign(old,f);changed=true}}else{added.push(f);changed=true}
+  }
+  if(gone.size)films=films.filter(f=>!gone.has(f.id));
+  if(first){
+    /* İlk eşitleme: iki cihazda ayrı ayrı eklenmiş aynı yapım tekrarlanmasın */
+    if(added.length){
+      const keys=new Set(added.flatMap(keysOf));
+      films=films.filter(f=>sync.shadow[f.id]||!keysOf(f).some(k=>keys.has(k)));
+      films.forEach(f=>{if(!sync.shadow[f.id])f.order=null});
+    }
+    sync.merged=true;
+  }
+  films.push(...added);
+  if(added.length||changed)films.sort((a,b)=>(a.order??-Infinity)-(b.order??-Infinity));
+  ready=true;persist();
+  if(changed){selected.forEach(id=>films.some(f=>f.id===id)||selected.delete(id));render()}
+  if(!inflight.size)status('Eşitlendi');
+}
+const keysOf=f=>[f.imdb,f.tmdb&&`${f.type}:${f.tmdb}`,`${f.type}:${f.title.toLocaleLowerCase('tr')}:${f.year}`].filter(Boolean);
+function pushKey(){
+  if(db&&user)db.doc(`users/${user.uid}/meta/settings`).set({tmdbKey:read(KEY,'')}).catch(e=>status('Anahtar eşitlenemedi: '+e.code));
+}
+function start(u){
+  stops.forEach(s=>s());stops=[];ready=false;inflight.clear();user=u;
+  $('authBtn').textContent=u?'Çıkış yap':'Google ile giriş';
+  if(!u){status('Giriş yapılmadı: liste yalnızca bu cihazda.');return}
+  if(sync.uid!==u.uid)sync={uid:u.uid,merged:false,since:[0,0],shadow:{}};
+  status('Buluta bağlanılıyor…');
+  const fail=e=>status(e.code==='permission-denied'?'Bu hesabın izni yok. Firestore kuralındaki e-posta adresini kontrol et.':'Eşitleme hatası: '+e.code);
+  const since=new firebase.firestore.Timestamp(...sync.since);
+  stops.push(db.collection(`users/${u.uid}/films`).where('updatedAt','>',since).orderBy('updatedAt')
+    .onSnapshot({includeMetadataChanges:true},receive,fail));
+  stops.push(db.doc(`users/${u.uid}/meta/settings`).onSnapshot({includeMetadataChanges:true},snap=>{
+    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+    if(snap.exists){try{localStorage.setItem(KEY,snap.data().tmdbKey||'')}catch{}}
+    else if(read(KEY,''))pushKey();
+  },fail));
+}
+if(window.firebase?.firestore){
+  firebase.initializeApp(firebaseConfig);db=firebase.firestore();
+  const auth=firebase.auth();
+  auth.onAuthStateChanged(start);
+  $('authBtn').onclick=()=>{
+    if(user)return auth.signOut();
+    auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>status('Giriş yapılamadı: '+e.code));
+  };
+}else{$('authBtn').disabled=true;status('Eşitleme yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.')}
 </script>
 </body>
 </html>
