@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film Defterim</title>
+<style>
+:root{--bg:#eef0f3;--card:#fff;--fg:#171b24;--mut:#626b7c;--line:#d5d9e1;--acc:#2447c6;--on:#fff;--star:#a86a00}
+@media (prefers-color-scheme:dark){:root{--bg:#11141b;--card:#1a1f29;--fg:#e8ebf2;--mut:#98a1b3;--line:#2c3341;--acc:#8ea6ff;--on:#10142a;--star:#f0b94a;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:auto}
+h1{margin:0;font-size:28px}h2{margin:0 0 8px;font-size:19px}
+header,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{justify-content:space-between;margin-bottom:16px}
+button,input,select,textarea,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:100%}
+button,.btn{cursor:pointer}
+.primary,button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#q{flex:1;min-width:150px}
+#stats,.mut{color:var(--mut)}
+#msg{min-height:1.5em;margin:10px 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.film{padding:0;border:0;background:none;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.poster{aspect-ratio:2/3;width:100%;border-radius:8px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;text-align:center;color:var(--mut)}
+.poster img{width:100%;height:100%;object-fit:cover}.poster span{padding:10px;overflow-wrap:anywhere}
+.film b{line-height:1.3}.film small{color:var(--mut)}.star{color:var(--star);font-weight:600}
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;width:min(560px,94vw);max-height:90vh;padding:20px}
+dialog::backdrop{background:#0009}
+label{display:block;margin:10px 0 3px;color:var(--mut);font-size:13px}
+dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select{width:100%}
+.list{max-height:260px;overflow:auto;margin:8px 0}
+.item{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);color:var(--fg);font-size:14px;margin:0}
+.item img{width:38px;height:57px;object-fit:cover;border-radius:4px}.item span{flex:1;min-width:0}
+.end{justify-content:flex-end;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Film Defterim</h1><div id="stats"></div></div>
+  <div class="row">
+    <button class="primary" id="addBtn">Film ekle</button>
+    <button id="impBtn">İçe aktar</button>
+    <button id="expBtn">Yedek indir</button>
+    <button id="setBtn">Afiş ayarı</button>
+  </div>
+</header>
+<div class="row">
+  <button data-f="all" aria-pressed="true">Tümü</button>
+  <button data-f="watched" aria-pressed="false">İzlediklerim</button>
+  <button data-f="want" aria-pressed="false">İzleyeceklerim</button>
+  <input id="q" type="search" placeholder="Ad veya notlarda ara" aria-label="Ara">
+  <select id="sort" aria-label="Sıralama">
+    <option value="added">Son eklenen</option><option value="title">Ada göre</option>
+    <option value="rating">Puanıma göre</option><option value="year">Yıla göre</option>
+  </select>
+</div>
+<div id="msg" class="mut" role="status"></div>
+<div id="grid"></div>
+</main>
+
+<dialog id="add">
+  <h2>Film ekle</h2>
+  <div class="row"><input id="term" placeholder="Film adı" style="flex:1" aria-label="Film adı"><button id="find">Ara</button></div>
+  <div id="results" class="list"></div>
+  <div class="row end"><button id="manual">Elle ekle</button><button data-close>Kapat</button></div>
+</dialog>
+
+<dialog id="edit">
+  <h2>Film bilgileri</h2>
+  <label for="eTitle">Ad</label><input id="eTitle">
+  <label for="eYear">Yıl</label><input id="eYear" inputmode="numeric" maxlength="4">
+  <label for="eStatus">Durum</label><select id="eStatus"><option value="watched">İzledim</option><option value="want">İzleyeceğim</option></select>
+  <label for="eRating">Puanım</label><select id="eRating"></select>
+  <label for="eAdded">Ekleme tarihi</label><input id="eAdded" type="date">
+  <label for="eNote">Notlarım</label><textarea id="eNote" rows="4"></textarea>
+  <label for="ePoster">Afiş adresi (https)</label><input id="ePoster">
+  <label for="eFile">ya da bilgisayardan afiş seç</label><input id="eFile" type="file" accept="image/*">
+  <p><a id="eLink" target="_blank" rel="noopener">IMDb sayfası</a></p>
+  <div class="row end"><button id="del">Sil</button><button data-close>Vazgeç</button><button class="primary" id="save">Kaydet</button></div>
+</dialog>
+
+<dialog id="imp">
+  <h2>İçe aktar</h2>
+  <p><b>turkcealtyazi.org listesi:</b> Liste sayfanı tarayıcıda aç, Ctrl+S (Mac: ⌘S) ile "yalnızca HTML" olarak kaydet. Liste birkaç sayfaysa her birini kaydedip hepsini birden seç. Film Defterim yedeği (.json) de buradan yüklenir.</p>
+  <input id="files" type="file" multiple accept=".html,.htm,.json" aria-label="Dosya seç">
+  <label for="paste">ya da her satıra bir film yaz: Film Adı (2010)</label>
+  <textarea id="paste" rows="3"></textarea>
+  <button id="parse">Satırları oku</button>
+  <label for="impStatus">Aktarılanların durumu</label><select id="impStatus"><option value="watched">İzledim</option><option value="want">İzleyeceğim</option></select>
+  <div class="row" style="margin-top:10px"><button id="all">Tümünü seç</button><button id="none">Hiçbirini seçme</button><span id="count" class="mut"></span></div>
+  <div id="preview" class="list"></div>
+  <div class="row end"><button data-close>Kapat</button><button class="primary" id="doImport">Seçilenleri aktar</button></div>
+</dialog>
+
+<dialog id="set">
+  <h2>Afiş ayarı</h2>
+  <p>Afişler ve film araması <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">TMDB</a> üzerinden gelir. Ücretsiz üye ol, Ayarlar → API bölümünden anahtar al ve buraya yapıştır.</p>
+  <label for="key">API anahtarı veya erişim jetonu</label><input id="key" autocomplete="off">
+  <p class="mut">Anahtar yalnızca bu tarayıcıda saklanır ve yedeğe eklenmez. Bu uygulama TMDB API'sini kullanır; TMDB tarafından onaylanmış veya desteklenmiş değildir.</p>
+  <div class="row end"><button id="fill">Eksik afişleri tamamla</button><button data-close>Kapat</button><button class="primary" id="saveKey">Kaydet</button></div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const STORE='filmDefterim', KEY='filmDefterimKey';
+const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
+let films=[], broken=false;
+try{films=JSON.parse(read(STORE,'[]')).map(clean).filter(Boolean)}catch{broken=true}
+let filter='all', editing=null, found=[];
+
+function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function okPoster(u){return typeof u==='string'&&/^(https:\/\/|data:image\/)/.test(u)?u:''}
+function clean(f){
+  if(!f||!f.title)return null;
+  return {id:String(f.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8)),title:String(f.title).trim(),
+    year:/^\d{4}$/.test(f.year)?String(f.year):'',status:f.status==='want'?'want':'watched',
+    rating:Math.min(10,Math.max(0,Math.round(+f.rating||0))),note:String(f.note||''),poster:okPoster(f.poster),
+    imdb:/^tt\d+$/.test(f.imdb)?f.imdb:'',tmdb:+f.tmdb||0,added:/^\d{4}-\d\d-\d\d/.test(f.added)?f.added.slice(0,10):today()};
+}
+function persist(){
+  if(broken){say('Kayıtlı veri okunamadı; üzerine yazılmadı.');return false}
+  try{localStorage.setItem(STORE,JSON.stringify(films));return true}
+  catch{say('Kaydedilemedi: tarayıcı depolaması dolu veya kapalı. Hemen "Yedek indir"e bas.');return false}
+}
+function say(t){$('msg').textContent=t}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const same=(a,b)=>(a.imdb&&a.imdb===b.imdb)||(a.tmdb&&a.tmdb===b.tmdb)||
+  (!(a.imdb&&b.imdb)&&!(a.tmdb&&b.tmdb)&&a.title.toLocaleLowerCase('tr')===b.title.toLocaleLowerCase('tr')&&a.year===b.year);
+
+function render(){
+  const q=$('q').value.toLocaleLowerCase('tr'),s=$('sort').value;
+  const list=films.filter(f=>(filter==='all'||f.status===filter)&&(f.title+' '+f.note).toLocaleLowerCase('tr').includes(q))
+    .sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'tr'):s==='rating'?b.rating-a.rating:s==='year'?(+b.year)-(+a.year):b.added.localeCompare(a.added));
+  const w=films.filter(f=>f.status==='watched').length;
+  $('stats').textContent=`${w} izlendi · ${films.length-w} sırada`;
+  $('grid').replaceChildren(...list.map(f=>{
+    const p=el('div',{className:'poster'});
+    if(f.poster){const img=el('img',{src:f.poster,alt:'',loading:'lazy'});img.onerror=()=>p.replaceChildren(el('span',{textContent:f.title}));p.append(img)}
+    else p.append(el('span',{textContent:f.title}));
+    const b=el('button',{className:'film',onclick:()=>openEdit(f)},p,
+      el('b',{textContent:f.title+(f.year?` (${f.year})`:'')}),
+      el('span',{className:f.rating?'star':'mut',textContent:f.rating?`★ ${f.rating}/10`:(f.status==='want'?'İzleyeceğim':'Puan yok')}),
+      el('small',{textContent:'Eklendi: '+f.added.split('-').reverse().join('.')}));
+    if(f.note)b.append(el('small',{textContent:f.note.length>70?f.note.slice(0,70)+'…':f.note}));
+    return b;
+  }));
+  if(!list.length)$('grid').append(el('p',{className:'mut',textContent:films.length?'Bu görünümde film yok.':'Henüz film yok. "Film ekle" ya da "İçe aktar" ile başla.'}));
+}
+
+function openEdit(f){
+  editing=f;
+  const v=f||{title:'',year:'',status:filter==='want'?'want':'watched',rating:0,added:today(),note:'',poster:'',imdb:''};
+  $('eTitle').value=v.title;$('eYear').value=v.year;$('eStatus').value=v.status;$('eRating').value=v.rating;
+  $('eAdded').value=v.added;$('eNote').value=v.note;$('ePoster').value=v.poster;$('eFile').value='';
+  $('eLink').hidden=!v.imdb;if(v.imdb)$('eLink').href=`https://www.imdb.com/title/${v.imdb}/`;
+  $('del').hidden=!f;$('del').textContent='Sil';$('edit').showModal();
+}
+$('eRating').append(el('option',{value:0,textContent:'Puan yok'}),...Array.from({length:10},(_,i)=>el('option',{value:10-i,textContent:`${10-i}/10`})));
+$('eFile').onchange=async()=>{
+  const file=$('eFile').files[0];if(!file)return;
+  try{const img=await createImageBitmap(file),w=Math.min(300,img.width),c=el('canvas',{width:w,height:Math.round(img.height*w/img.width)});
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);$('ePoster').value=c.toDataURL('image/jpeg',.8)}
+  catch{say('Bu görsel okunamadı.')}
+};
+$('save').onclick=()=>{
+  const f=clean({...editing,title:$('eTitle').value.trim(),year:$('eYear').value.trim(),status:$('eStatus').value,
+    rating:$('eRating').value,added:$('eAdded').value,note:$('eNote').value,poster:$('ePoster').value.trim()});
+  if(!f){$('eTitle').focus();return}
+  if(editing)films[films.indexOf(editing)]=f;else films.push(f);
+  persist();$('edit').close();render();
+};
+$('del').onclick=()=>{
+  if($('del').textContent==='Sil'){$('del').textContent='Emin misin? Sil';return}
+  films.splice(films.indexOf(editing),1);persist();$('edit').close();render();
+};
+
+async function tmdb(path,params={}){
+  const k=read(KEY,'');if(!k)throw Error('Önce "Afiş ayarı"ndan TMDB anahtarını gir.');
+  const u=new URL('https://api.themoviedb.org/3'+path),headers={};
+  Object.entries({language:'tr-TR',...params}).forEach(([a,b])=>b&&u.searchParams.set(a,b));
+  if(k.startsWith('eyJ'))headers.Authorization='Bearer '+k;else u.searchParams.set('api_key',k);
+  const r=await fetch(u,{headers});
+  if(!r.ok)throw Error(r.status===401?'TMDB anahtarı geçersiz.':'TMDB hatası: '+r.status);
+  return r.json();
+}
+const fromTmdb=m=>({title:m.title||m.name,year:(m.release_date||m.first_air_date||'').slice(0,4),
+  tmdb:m.id,poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:''});
+
+async function search(){
+  const t=$('term').value.trim();if(!t)return;
+  $('results').textContent='Aranıyor…';
+  try{
+    const r=(await tmdb('/search/multi',{query:t})).results.filter(m=>m.media_type!=='person').slice(0,12);
+    $('results').replaceChildren(...r.map(m=>{
+      const d=fromTmdb(m),row=el('div',{className:'item'});
+      if(d.poster)row.append(el('img',{src:d.poster,alt:''}));
+      row.append(el('span',{textContent:`${d.title} ${d.year?'('+d.year+')':''}`}));
+      for(const [st,lab] of [['watched','İzledim'],['want','İzleyeceğim']])row.append(el('button',{textContent:lab,onclick:async()=>{
+        try{d.imdb=(await tmdb(`/${m.media_type}/${m.id}/external_ids`)).imdb_id||''}catch{}
+        if(films.some(f=>same(f,{imdb:'',...d}))){row.replaceChildren(el('span',{textContent:`${d.title} zaten listede.`}));return}
+        films.push(clean({...d,status:st}));persist();render();row.replaceChildren(el('span',{textContent:`${d.title} eklendi.`}));
+      }}));
+      return row;
+    }));
+    if(!r.length)$('results').textContent='Sonuç yok. Elle ekleyebilirsin.';
+  }catch(e){$('results').textContent=e.message}
+}
+$('find').onclick=search;$('term').onkeydown=e=>{if(e.key==='Enter')search()};
+$('manual').onclick=()=>{$('add').close();openEdit(null);$('eTitle').value=$('term').value.trim()};
+
+let filling=false;
+async function fill(){
+  if(filling)return;filling=true;
+  const todo=films.filter(f=>!f.poster);let n=0,i=0;
+  try{
+    for(const f of todo){
+      say(`Afişler aranıyor: ${++i}/${todo.length}`);
+      let m;
+      if(f.imdb){const r=await tmdb('/find/'+f.imdb,{external_source:'imdb_id'});m=r.movie_results[0]||r.tv_results[0]}
+      else{const r=(await tmdb('/search/movie',{query:f.title,year:f.year})).results;m=r[0]}
+      if(m){const d=fromTmdb(m);if(d.poster){f.poster=d.poster;f.year=f.year||d.year;f.tmdb=f.tmdb||d.tmdb;n++;if(!persist())break;render()}}
+    }
+    say(`${n} afiş eklendi, ${todo.length-n} film afişsiz kaldı.`);
+  }catch(e){say(e.message)}
+  filling=false;
+}
+
+/* turkcealtyazi film adresleri /mov/<IMDb no>/<ad>.html biçimindedir */
+function parseSite(html){
+  const doc=new DOMParser().parseFromString(html,'text/html'),map=new Map();
+  const idOf=a=>(a.getAttribute('href')||'').match(/\/mov\/(\d{6,9})\/([^\/?#]*)/);
+  for(const a of doc.querySelectorAll('a[href*="/mov/"]')){
+    const m=idOf(a);if(!m)continue;
+    const text=(a.textContent.trim()||a.title||a.querySelector('img')?.alt||'').replace(/\s+/g,' ').trim();
+    let year=(text+' '+a.title).match(/\((19|20)\d\d/)?.[0].slice(1)||'';
+    for(let p=a.parentElement,d=0;!year&&p&&d<3;p=p.parentElement,d++){
+      if(new Set([...p.querySelectorAll('a[href*="/mov/"]')].map(x=>idOf(x)?.[1])).size>1)break;
+      year=p.textContent.match(/\(((19|20)\d\d)/)?.[1]||'';
+    }
+    const old=map.get(m[1])||{imdb:'tt'+m[1],title:'',year:'',slug:m[2]};
+    const title=text.replace(/\s*\((19|20)\d\d[^)]*\)\s*/,' ').trim();
+    if(title.length>old.title.length)old.title=title;
+    old.year=old.year||year;map.set(m[1],old);
+  }
+  return [...map.values()].map(({slug,...f})=>({...f,title:f.title||slug.replace(/\.html$/,'').replace(/-/g,' ')}));
+}
+function decode(buf){
+  const head=new TextDecoder('latin1').decode(buf.slice(0,4000));
+  const cs=head.match(/charset=["']?([\w-]+)/i)?.[1]||'utf-8';
+  try{return new TextDecoder(cs).decode(buf)}catch{return new TextDecoder().decode(buf)}
+}
+function preview(){
+  $('preview').replaceChildren(...found.map((f,i)=>{
+    const dup=films.some(x=>same(x,clean(f)));
+    const c=el('input',{type:'checkbox',checked:!dup,disabled:dup});c.dataset.i=i;c.onchange=counter;
+    return el('label',{className:'item'},c,el('span',{textContent:`${f.title} ${f.year?'('+f.year+')':''}${dup?' — zaten listede':''}`}));
+  }));counter();
+}
+const boxes=()=>[...$('preview').querySelectorAll('input:not(:disabled)')];
+function counter(){$('count').textContent=found.length?`${boxes().filter(b=>b.checked).length} / ${found.length} seçili`:''}
+function addFound(list){for(const raw of list){const f=clean(raw);if(f&&!found.some(x=>same(clean(x),f)))found.push(raw)}}
+$('files').onchange=async()=>{
+  found=[];let bad=[];
+  for(const file of $('files').files){
+    try{
+      const buf=await file.arrayBuffer();
+      if(/\.json$/i.test(file.name)){const j=JSON.parse(new TextDecoder().decode(buf));addFound(j.map(f=>({...f,backup:true})))}
+      else{const r=parseSite(decode(buf));if(!r.length)bad.push(file.name);addFound(r)}
+    }catch{bad.push(file.name)}
+  }
+  preview();if(bad.length)$('count').textContent+=` · Film bulunamadı: ${bad.join(', ')}`;
+};
+$('parse').onclick=()=>{
+  found=[];
+  addFound($('paste').value.split('\n').map(l=>{const m=l.trim().match(/^(.*?)\s*(?:\(((?:19|20)\d\d)\))?$/);return {title:m?.[1]||'',year:m?.[2]||''}}));
+  preview();
+};
+$('all').onclick=()=>{boxes().forEach(b=>b.checked=true);counter()};
+$('none').onclick=()=>{boxes().forEach(b=>b.checked=false);counter()};
+$('doImport').onclick=()=>{
+  const pick=boxes().filter(b=>b.checked).map(b=>found[b.dataset.i]);if(!pick.length)return;
+  for(const f of pick)films.push(clean(f.backup?f:{...f,status:$('impStatus').value}));
+  const ok=persist();found=[];preview();$('imp').close();render();
+  if(ok){say(`${pick.length} film aktarıldı.`);if(read(KEY,''))fill()}
+};
+
+$('expBtn').onclick=()=>{
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(films,null,1)],{type:'application/json'})),download:`film-defterim-${today()}.json`});
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('addBtn').onclick=()=>{$('term').value='';$('results').textContent='';$('add').showModal()};
+$('impBtn').onclick=()=>{found=[];$('files').value='';preview();$('imp').showModal()};
+$('setBtn').onclick=()=>{$('key').value=read(KEY,'');$('set').showModal()};
+$('saveKey').onclick=()=>{try{localStorage.setItem(KEY,$('key').value.trim());say('Anahtar kaydedildi.')}catch{say('Anahtar kaydedilemedi.')}$('set').close()};
+$('fill').onclick=()=>{$('set').close();fill()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('q').oninput=render;$('sort').onchange=render;
+render();
+if(broken)say('Kayıtlı veri okunamadı; üzerine yazılmayacak.');
+</script>
+</body>
+</html>
