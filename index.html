@@ -55,6 +55,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
 <nav class="row" style="margin-bottom:12px">
   <a class="btn" href="#filmler" data-page="movie">Filmler</a>
   <a class="btn" href="#diziler" data-page="tv">Diziler</a>
+  <a class="btn" href="#kitaplar" data-page="book">Kitaplar</a>
 </nav>
 <div class="row">
   <button data-f="all" aria-pressed="true">Tümü</button>
@@ -64,7 +65,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <button data-f="want" aria-pressed="false">İzleyeceklerim</button>
   <input id="q" type="search" placeholder="Ad veya notlarda ara" aria-label="Ara">
   <select id="sort" aria-label="Sıralama">
-    <option value="custom">Sıralamam</option><option value="added">Ekleme tarihi</option><option value="title">Ada göre</option>
+    <option value="custom">Sıralamam</option><option value="added">Ekleme tarihi</option><option value="title">Ada göre</option><option value="author">Yazara göre</option>
     <option value="rating">Puanıma göre</option><option value="year">Yıla göre</option>
   </select>
   <button id="selBtn" aria-pressed="false">Seç</button>
@@ -92,10 +93,15 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
 
 <dialog id="edit">
   <h2>Bilgiler</h2>
-  <label for="eType">Tür</label><select id="eType"><option value="movie">Film</option><option value="tv">Dizi</option></select>
+  <label for="eType">Tür</label><select id="eType"><option value="movie">Film</option><option value="tv">Dizi</option><option value="book">Kitap</option></select>
   <label for="eTitle">Ad</label><input id="eTitle">
   <label for="eYear">Yıl</label><input id="eYear" inputmode="numeric" maxlength="4">
   <label for="eStatus">Durum</label><select id="eStatus"><option value="watched">İzledim</option><option value="want">İzleyeceğim</option></select>
+  <div id="bookFields">
+  <label for="eAuthor">Yazar</label><input id="eAuthor">
+  <label for="ePages">Sayfa sayısı</label><input id="ePages" type="number" min="0">
+  <label for="eFinished">Okuma tarihi</label><input id="eFinished" type="date">
+  </div>
   <div id="progress">
   <label for="eSeason">Kaldığım sezon</label><input id="eSeason" type="number" min="0">
   <label for="eEpisode">Son izlediğim bölüm</label><input id="eEpisode" type="number" min="0">
@@ -104,8 +110,8 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <label for="ePos">Listedeki sırası (1 = en baş)</label><input id="ePos" type="number" min="1">
   <label for="eAdded">Ekleme tarihi</label><input id="eAdded" type="date">
   <label for="eNote">Notlarım</label><textarea id="eNote" rows="4"></textarea>
-  <label for="ePoster">Afiş adresi (https)</label><input id="ePoster">
-  <label for="eFile">ya da bilgisayardan afiş seç</label><input id="eFile" type="file" accept="image/*">
+  <label for="ePoster">Afiş / kapak adresi (https)</label><input id="ePoster">
+  <label for="eFile">ya da cihazdan görsel seç</label><input id="eFile" type="file" accept="image/*">
   <p><a id="eLink" target="_blank" rel="noopener">IMDb sayfası</a></p>
   <div class="row end"><button id="del">Sil</button><button data-close>Vazgeç</button><button class="primary" id="save">Kaydet</button></div>
 </dialog>
@@ -117,7 +123,7 @@ dialog input:not([type=checkbox]):not([type=file]),dialog textarea,dialog select
   <label for="paste">ya da her satıra bir film yaz: Film Adı (2010)</label>
   <textarea id="paste" rows="3"></textarea>
   <button id="parse">Satırları oku</button>
-  <label for="impType">Aktarılanların türü (yedek dosyasında kendi türü korunur)</label><select id="impType"><option value="movie">Film</option><option value="tv">Dizi</option></select>
+  <label for="impType">Aktarılanların türü (yedek dosyasında kendi türü korunur)</label><select id="impType"><option value="movie">Film</option><option value="tv">Dizi</option><option value="book">Kitap</option></select>
   <label for="impStatus">Aktarılanların durumu</label><select id="impStatus"><option value="watched">İzledim</option><option value="want">İzleyeceğim</option></select>
   <div class="row" style="margin-top:10px"><button id="all">Tümünü seç</button><button id="none">Hiçbirini seçme</button><span id="count" class="mut"></span></div>
   <div id="preview" class="list"></div>
@@ -141,26 +147,34 @@ const $=id=>document.getElementById(id);
 const STORE='filmDefterim', KEY='filmDefterimKey';
 const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 /* Dizilerde iki ek durum var */
-const STATUS={movie:{watched:'İzledim',want:'İzleyeceğim'},tv:{watching:'İzliyorum',watched:'Tamamladım',dropped:'Yarım bıraktım',want:'İzleyeceğim'}};
+const STATUS={movie:{watched:'İzledim',want:'İzleyeceğim'},tv:{watching:'İzliyorum',watched:'Tamamladım',dropped:'Yarım bıraktım',want:'İzleyeceğim'},
+  book:{watching:'Okuyorum',watched:'Okudum',dropped:'Yarım bıraktım',want:'Okuyacağım'}};
+const typeOf=t=>t==='tv'||t==='book'?t:'movie';
 const count=n=>Math.max(0,Math.round(+n||0));
 let films=[], broken=false;
 try{films=JSON.parse(read(STORE,'[]')).map(clean).filter(Boolean)}catch{broken=true}
 let sortable=null, filter='all', editing=null, found=[];
-let page=location.hash==='#diziler'?'tv':'movie', selecting=false, visible=[];
+const pageOf=()=>location.hash==='#diziler'?'tv':location.hash==='#kitaplar'?'book':'movie';
+let page=pageOf(), selecting=false, visible=[];
 function options(select,type,value){
   select.replaceChildren(...Object.entries(STATUS[type]).map(([v,t])=>el('option',{value:v,textContent:t})));
   select.value=STATUS[type][value]?value:Object.keys(STATUS[type])[0];
 }
 const where=f=>[f.season&&`${f.season}. sezon`,f.episode&&`${f.episode}. bölüm`].filter(Boolean).join(', ');
-const selected=new Set(), word=()=>page==='tv'?'dizi':'film';
+const selected=new Set(), word=()=>({movie:'film',tv:'dizi',book:'kitap'})[page];
+const addLabel=()=>({movie:'Film ekle',tv:'Dizi ekle',book:'Kitap ekle'})[page];
+const dateText=d=>d.split('-').reverse().join('.');
 
 function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 function okPoster(u){return typeof u==='string'&&/^(https:\/\/|data:image\/)/.test(u)?u:''}
 function clean(f){
   if(!f||!f.title)return null;
-  return {id:String(f.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8)),title:String(f.title).trim(),type:f.type==='tv'?'tv':'movie',
-    year:/^\d{4}$/.test(f.year)?String(f.year):'',status:STATUS[f.type==='tv'?'tv':'movie'].hasOwnProperty(f.status)?f.status:'watched',
+  return {id:String(f.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8)),title:String(f.title).trim(),type:typeOf(f.type),
+    year:/^\d{4}$/.test(f.year)?String(f.year):'',status:STATUS[typeOf(f.type)].hasOwnProperty(f.status)?f.status:'watched',
     ...(f.type==='tv'&&count(f.season)?{season:count(f.season)}:{}),...(f.type==='tv'&&count(f.episode)?{episode:count(f.episode)}:{}),
+    ...(f.type==='book'&&f.author?{author:String(f.author).trim()}:{}),...(f.type==='book'&&count(f.pages)?{pages:count(f.pages)}:{}),
+    ...(f.type==='book'&&/^\d{4}-\d\d-\d\d$/.test(f.finished)?{finished:f.finished}:{}),
+    ...(f.type==='book'&&/^https:\/\/1000kitap\.com\//.test(f.url)?{url:f.url}:{}),
     rating:Math.min(10,Math.max(0,Math.round(+f.rating||0))),note:String(f.note||''),poster:okPoster(f.poster),
     imdb:/^tt\d+$/.test(f.imdb)?f.imdb:'',tmdb:+f.tmdb||0,order:Number.isFinite(f.order)?f.order:null,added:/^\d{4}-\d\d-\d\d/.test(f.added)?f.added.slice(0,10):today()};
 }
@@ -188,26 +202,31 @@ function persist(){assignOrder();const ok=saveLocal();push();return ok}
 function say(t){$('msg').textContent=t}
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const same=(a,b)=>(a.imdb&&a.imdb===b.imdb)||(a.type===b.type&&a.tmdb&&a.tmdb===b.tmdb)||
-  (a.type===b.type&&!(a.imdb&&b.imdb)&&!(a.tmdb&&b.tmdb)&&a.title.toLocaleLowerCase('tr')===b.title.toLocaleLowerCase('tr')&&a.year===b.year);
+  (a.type===b.type&&!(a.imdb&&b.imdb)&&!(a.tmdb&&b.tmdb)&&a.title.toLocaleLowerCase('tr')===b.title.toLocaleLowerCase('tr')&&a.year===b.year&&(a.author||'')===(b.author||''));
 
 function render(){
   const q=$('q').value.toLocaleLowerCase('tr'),s=$('sort').value;
   const mine=films.filter(f=>f.type===page);
-  const list=visible=mine.filter(f=>(filter==='all'||f.status===filter)&&(f.title+' '+f.note).toLocaleLowerCase('tr').includes(q))
-    .sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'tr'):s==='rating'?b.rating-a.rating:s==='year'?(+b.year)-(+a.year):s==='added'?b.added.localeCompare(a.added):0);
+  const list=visible=mine.filter(f=>(filter==='all'||f.status===filter)&&(f.title+' '+(f.author||'')+' '+f.note).toLocaleLowerCase('tr').includes(q))
+    .sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'tr'):s==='rating'?b.rating-a.rating:s==='year'?(+b.year)-(+a.year):s==='added'?(b.finished||b.added).localeCompare(a.finished||a.added):s==='author'?(a.author||'').localeCompare(b.author||'','tr'):0);
     $('stats').textContent=Object.entries(STATUS[page]).map(([v,t])=>`${t}: ${mine.filter(f=>f.status===v).length}`).join(' · ');
-  document.querySelectorAll('[data-f=watching],[data-f=dropped]').forEach(x=>x.hidden=page!=='tv');
-  document.querySelector('[data-f=watched]').textContent=page==='tv'?'Tamamladıklarım':'İzlediklerim';
+  document.querySelectorAll('[data-f=watching],[data-f=dropped]').forEach(x=>x.hidden=page==='movie');
+  document.querySelector('[data-f=watched]').textContent={movie:'İzlediklerim',tv:'Tamamladıklarım',book:'Okuduklarım'}[page];
+  document.querySelector('[data-f=watching]').textContent=page==='book'?'Okuyorum':'İzliyorum';
+  document.querySelector('[data-f=want]').textContent=page==='book'?'Okuyacaklarım':'İzleyeceklerim';
   if($('selStatus').dataset.page!==page){$('selStatus').dataset.page=page;$('selStatus').replaceChildren(el('option',{value:'',textContent:'Durumu değiştir…'}),...Object.entries(STATUS[page]).map(([v,t])=>el('option',{value:v,textContent:t})))}
   $('selStatus').disabled=!selected.size;
   document.querySelectorAll('[data-page]').forEach(a=>{const on=a.dataset.page===page;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
-  $('addBtn').textContent=page==='tv'?'Dizi ekle':'Film ekle';
+  $('addBtn').textContent=addLabel();
+  $('selMove').hidden=page==='book';$('setBtn').hidden=page==='book';
+  document.querySelector('#sort [value=author]').hidden=page!=='book';document.querySelector('#sort [value=year]').hidden=page==='book';
+  document.querySelector('#sort [value=added]').textContent=page==='book'?'Okuma / ekleme tarihi':'Ekleme tarihi';
   $('bar').hidden=!selecting;$('selBtn').setAttribute('aria-pressed',selecting);$('selBtn').textContent=selecting?'Seçimi bitir':'Seç';
   $('selCount').textContent=`${selected.size} seçili`;$('selMove').textContent=page==='tv'?'Filmlere taşı':'Dizilere taşı';
   $('selTop').disabled=$('selMove').disabled=$('selDel').disabled=!selected.size;$('selDel').textContent='Seçilenleri sil';
   $('grid').replaceChildren(...list.map(f=>{
     const p=el('div',{className:'poster'});
-    if(f.poster){const img=el('img',{src:f.poster,alt:'',loading:'lazy',draggable:false});img.onerror=()=>p.replaceChildren(el('span',{textContent:f.title}));p.append(img)}
+    if(f.poster){const img=el('img',{referrerPolicy:'no-referrer',src:f.poster,alt:'',loading:'lazy',draggable:false});img.onerror=()=>p.replaceChildren(el('span',{textContent:f.title}));p.append(img)}
     else p.append(el('span',{textContent:f.title}));
     const b=el('div',{tabIndex:0,role:'button',onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click()}},className:'film'+(selected.has(f.id)?' sel':''),onclick:()=>{
         if(!selecting)return openEdit(f);
@@ -217,7 +236,8 @@ function render(){
       el('b',{textContent:f.title+(f.year?` (${f.year})`:'')}),
       el('span',{className:f.rating?'star':'mut',textContent:f.rating?`★ ${f.rating}/10`:'Puan yok'}),
       el('small',{textContent:[STATUS[f.type][f.status],where(f)].filter(Boolean).join(' · ')}),
-      el('small',{textContent:'Eklendi: '+f.added.split('-').reverse().join('.')}));
+      el('small',{textContent:f.finished?'Okundu: '+dateText(f.finished):'Eklendi: '+dateText(f.added)}));
+    if(f.author)b.querySelector('b').after(el('small',{textContent:f.author}));
     b.dataset.id=f.id;
     if(selecting){b.setAttribute('aria-pressed',selected.has(f.id));b.prepend(el('small',{textContent:selected.has(f.id)?'✓ Seçildi':'Seçmek için dokun'}))}
     if(f.note)b.append(el('small',{textContent:f.note.length>70?f.note.slice(0,70)+'…':f.note}));
@@ -231,15 +251,17 @@ function placeAt(f,pos){
   const target=films.filter(x=>x.type===f.type)[pos-1];
   films.splice(target?films.indexOf(target):films.length,0,f);
 }
+function typeFields(t){$('progress').hidden=t!=='tv';$('bookFields').hidden=t!=='book';$('eYear').previousElementSibling.textContent=t==='book'?'Basım yılı':'Yıl'}
 function openEdit(f){
   editing=f;
   const v=f||{type:page,title:'',year:'',status:filter==='want'?'want':'watched',rating:0,added:today(),note:'',poster:'',imdb:''};
-  $('eType').value=v.type;$('eTitle').value=v.title;$('eYear').value=v.year;options($('eStatus'),v.type,v.status);$('eSeason').value=v.season||'';$('eEpisode').value=v.episode||'';$('progress').hidden=v.type!=='tv';$('eRating').value=v.rating;
+  $('eType').value=v.type;$('eTitle').value=v.title;$('eYear').value=v.year;options($('eStatus'),v.type,v.status);$('eSeason').value=v.season||'';$('eEpisode').value=v.episode||'';typeFields(v.type);$('eAuthor').value=v.author||'';$('ePages').value=v.pages||'';$('eFinished').value=v.finished||'';$('eRating').value=v.rating;
   $('eAdded').value=v.added;$('ePos').value=f?films.filter(x=>x.type===f.type).indexOf(f)+1:1;$('eNote').value=v.note;$('ePoster').value=v.poster;$('eFile').value='';
-  $('eLink').hidden=!v.imdb;if(v.imdb)$('eLink').href=`https://www.imdb.com/title/${v.imdb}/`;
+  const link=v.url||(v.imdb?`https://www.imdb.com/title/${v.imdb}/`:'');
+  $('eLink').hidden=!link;if(link)$('eLink').href=link;$('eLink').textContent=v.url?'1000Kitap sayfası':'IMDb sayfası';
   $('del').hidden=!f;$('del').textContent='Sil';$('edit').showModal();
 }
-$('eType').onchange=()=>{options($('eStatus'),$('eType').value,$('eStatus').value);$('progress').hidden=$('eType').value!=='tv'};
+$('eType').onchange=()=>{options($('eStatus'),$('eType').value,$('eStatus').value);typeFields($('eType').value)};
 $('eRating').append(el('option',{value:0,textContent:'Puan yok'}),...Array.from({length:10},(_,i)=>el('option',{value:10-i,textContent:`${10-i}/10`})));
 $('eFile').onchange=async()=>{
   const file=$('eFile').files[0];if(!file)return;
@@ -248,7 +270,7 @@ $('eFile').onchange=async()=>{
   catch{say('Bu görsel okunamadı.')}
 };
 $('save').onclick=()=>{
-  const f=clean({...editing,season:0,episode:0,type:$('eType').value,title:$('eTitle').value.trim(),year:$('eYear').value.trim(),status:$('eStatus').value,season:$('eSeason').value,episode:$('eEpisode').value,
+  const f=clean({...editing,season:0,episode:0,author:$('eAuthor').value,pages:$('ePages').value,finished:$('eFinished').value,type:$('eType').value,title:$('eTitle').value.trim(),year:$('eYear').value.trim(),status:$('eStatus').value,season:$('eSeason').value,episode:$('eEpisode').value,
     rating:$('eRating').value,added:$('eAdded').value,note:$('eNote').value,poster:$('ePoster').value.trim()});
   if(!f){$('eTitle').focus();return}
   const old=editing?films.indexOf(editing):-1;
@@ -301,7 +323,7 @@ $('manual').onclick=()=>{$('add').close();openEdit(null);$('eTitle').value=$('te
 let filling=false;
 async function fill(){
   if(filling)return;filling=true;
-  const todo=films.filter(f=>!f.poster);let n=0,i=0;
+  const todo=films.filter(f=>!f.poster&&f.type!=='book');let n=0,i=0;
   try{
     for(const f of todo){
       say(`Afişler aranıyor: ${++i}/${todo.length}`);
@@ -377,7 +399,7 @@ $('expBtn').onclick=()=>{
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $('impType').onchange=()=>{options($('impStatus'),$('impType').value,$('impStatus').value);preview()};
-$('addBtn').onclick=()=>{$('addTitle').textContent=$('addBtn').textContent;$('term').placeholder=$('term').ariaLabel=page==='tv'?'Dizi adı':'Film adı';$('term').value='';$('results').textContent='';$('add').showModal()};
+$('addBtn').onclick=()=>{if(page==='book'){$('term').value='';openEdit(null);return}$('addTitle').textContent=$('addBtn').textContent;$('term').placeholder=$('term').ariaLabel=page==='tv'?'Dizi adı':'Film adı';$('term').value='';$('results').textContent='';$('add').showModal()};
 $('impBtn').onclick=()=>{found=[];$('files').value='';$('impType').value=page;options($('impStatus'),page,'watched');preview();$('imp').showModal()};
 $('setBtn').onclick=()=>{$('key').value=read(KEY,'');$('set').showModal()};
 $('saveKey').onclick=()=>{try{localStorage.setItem(KEY,$('key').value.trim());say('Anahtar kaydedildi.');pushKey()}catch{say('Anahtar kaydedilemedi.')}$('set').close()};
@@ -411,7 +433,7 @@ if(window.Sortable)sortable=Sortable.create($('grid'),{draggable:'.film',animati
     render();
   }});
 else say('Sürükleyip sıralama yüklenemedi. Sırayı düzenleme penceresinden değiştirebilirsin.');
-window.onhashchange=()=>{page=location.hash==='#diziler'?'tv':'movie';selecting=false;say('');document.querySelector('[data-f=all]').click();reset()};
+window.onhashchange=()=>{page=pageOf();selecting=false;say('');document.querySelector('[data-f=all]').click();reset()};
 render();
 if(broken)say('Kayıtlı veri okunamadı; üzerine yazılmayacak.');
 
@@ -474,7 +496,7 @@ function receive(snap){
   if(changed){selected.forEach(id=>films.some(f=>f.id===id)||selected.delete(id));render()}
   if(!inflight.size)status('Eşitlendi');
 }
-const keysOf=f=>[f.imdb,f.tmdb&&`${f.type}:${f.tmdb}`,`${f.type}:${f.title.toLocaleLowerCase('tr')}:${f.year}`].filter(Boolean);
+const keysOf=f=>[f.imdb,f.tmdb&&`${f.type}:${f.tmdb}`,`${f.type}:${f.title.toLocaleLowerCase('tr')}:${f.year}:${f.author||''}`].filter(Boolean);
 function pushKey(){
   if(db&&user)db.doc(`users/${user.uid}/meta/settings`).set({tmdbKey:read(KEY,'')}).catch(e=>status('Anahtar eşitlenemedi: '+e.code));
 }
@@ -483,6 +505,7 @@ function start(u){
   $('authBtn').textContent=u?'Çıkış yap':'Google ile giriş';
   if(!u){status('Giriş yapılmadı: liste yalnızca bu cihazda.');return}
   if(sync.uid!==u.uid)sync={uid:u.uid,merged:false,since:[0,0],shadow:{}};
+  if(sync.v!==2){sync.v=2;sync.since=[0,0]}
   status('Buluta bağlanılıyor…');
   const fail=e=>status(e.code==='permission-denied'?'Bu hesabın izni yok. Firestore kuralındaki e-posta adresini kontrol et.':'Eşitleme hatası: '+e.code);
   const since=new firebase.firestore.Timestamp(...sync.since);
