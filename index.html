@@ -55,6 +55,8 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .film small.state{color:var(--acc);font-weight:600}
 .film.sel .poster{outline:4px solid var(--acc);outline-offset:-1px}
 .sortable-ghost{opacity:.35}
+#credits{margin-top:40px;text-align:center;color:var(--mut);font-size:12px}#credits img{height:auto;max-width:130px}
+body[data-page=book] #credits{display:none}
 .film[aria-pressed] .poster::after{content:"";position:absolute;top:7px;left:7px;width:26px;height:26px;border-radius:50%;background:#0008;border:2px solid #fff;display:grid;place-items:center;color:var(--on);font-weight:700}
 .film[aria-pressed=true] .poster::after{content:"✓";background:var(--acc)}
 #bar{position:fixed;z-index:25;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(860px,calc(100% - 20px));justify-content:center;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px #0005;font-size:14px}
@@ -141,6 +143,10 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)
 <div id="syncState" class="mut" role="status" style="margin-top:8px"></div>
 <div id="msg" class="mut" role="status"></div>
 <div id="grid"></div>
+<footer id="credits">
+  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_long_1-8ba2ac31f354005783fab473602c34c3f4fd207150182061e425d366e4f34596.svg" alt="TMDB" width="130"></a>
+  <p>Film ve dizi bilgileri ile afişler TMDB'den alınır. Bu uygulama TMDB API'sini kullanır; TMDB tarafından onaylanmış veya desteklenmiş değildir.</p>
+</footer>
 </main>
 
 <dialog id="add">
