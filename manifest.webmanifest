@@ -1,0 +1,17 @@
+{
+  "id": "/filmdefterim/",
+  "name": "İzSayfa: Film, Dizi, Kitap",
+  "short_name": "İzSayfa",
+  "description": "İzlediğin film ve dizileri, okuduğun kitapları kaydet, puanla, not al.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0e15",
+  "theme_color": "#0f0e15",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

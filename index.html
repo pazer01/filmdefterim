@@ -8,7 +8,8 @@
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACPElEQVR42u3cO27CQBRA0TFiCwg62Acde6GgpkOiQqKjpmAvdOyDkmWkjfKx/Bl7bM+5/TwUfPwMiZRiuVgH6a9m3gLBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcAgOwSE4BIfgkOZ5/tjX27vukdNxk9u7VOT2z1sasMiWyIyMnifAMU0ZufmYkcGHzSE4+rrRc1geNofgEByCQ3AIDgV/ePuvz/5c98jqcXHxJo6jAYvvBxGZ7GOlsYyIEzREHLGuKx9TwxH3ivLh24oywNHFjW552ByCQ3AIDgW/IVVZ2+e97pHX7gAHFmUHExLxWBmojIgT4JimjLQ+4Bi6jIQ+4BAcY14bqZYHHIJDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByCQ3AIDsEhOASHBIfgEByCQ3AIDsEhOASH4JDgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkNwSHBo4DhWj0vPM0/HTfRXLJ/52h2iv2IXM20OjQpH3OVRZVrc5VFlWtwbvf+1kXJzxPJRfU4sH9XnxLqiSWQkfqy091F3QnsfdSe0v66pZIQQiuVinfzZ9tmfe4Z1vb27ZvGj7fM+IhYDwiEfSAWH4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BITik330B3hJo9WwohOoAAAAASUVORK5CYII=">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACPElEQVR42u3cO27CQBRA0TFiCwg62Acde6GgpkOiQqKjpmAvdOyDkmWkjfKx/Bl7bM+5/TwUfPwMiZRiuVgH6a9m3gLBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcAgOwSE4BIfgkOZ5/tjX27vukdNxk9u7VOT2z1sasMiWyIyMnifAMU0ZufmYkcGHzSE4+rrRc1geNofgEByCQ3AIDgV/ePuvz/5c98jqcXHxJo6jAYvvBxGZ7GOlsYyIEzREHLGuKx9TwxH3ivLh24oywNHFjW552ByCQ3AIDgW/IVVZ2+e97pHX7gAHFmUHExLxWBmojIgT4JimjLQ+4Bi6jIQ+4BAcY14bqZYHHIJDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByCQ3AIDsEhOASHBIfgEByCQ3AIDsEhOASH4JDgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkNwSHBo4DhWj0vPM0/HTfRXLJ/52h2iv2IXM20OjQpH3OVRZVrc5VFlWtwbvf+1kXJzxPJRfU4sH9XnxLqiSWQkfqy091F3QnsfdSe0v66pZIQQiuVinfzZ9tmfe4Z1vb27ZvGj7fM+IhYDwiEfSAWH4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BITik330B3hJo9WwohOoAAAAASUVORK5CYII=">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&display=swap">
-<title>Film Defterim</title>
+<title>İzSayfa</title>
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--bg:#f3f2f7;--card:#fff;--fg:#17151f;--mut:#686478;--line:#e0dde9;--acc:#b8325a;--on:#fff;--glow:#b8325a24;--star:#ffc857}
 body[data-page=tv]{--acc:#4b4fd0;--glow:#4b4fd024}
@@ -95,7 +96,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)
 <body>
 <main>
 <header>
-  <div><h1>Film Defterim</h1><div id="stats"></div></div>
+  <div><h1>İzSayfa</h1><div id="stats"></div></div>
   <div class="actions">
     <button class="primary" id="addBtn">Film ekle</button>
     <details id="menu"><summary aria-label="Menü">⋯</summary><div>
@@ -103,6 +104,8 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)
       <button id="expBtn">Yedek indir</button>
       <button id="setBtn">Afiş ayarı</button>
       <button id="authBtn">Google ile giriş</button>
+      <button id="delAccBtn" hidden>Hesabımı sil</button>
+      <a class="btn" href="gizlilik.html">Gizlilik</a>
     </div></details>
   </div>
 </header>
@@ -174,7 +177,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)
 
 <dialog id="imp">
   <h2>İçe aktar</h2>
-  <p><b>turkcealtyazi.org listesi:</b> Liste sayfanı tarayıcıda aç, Ctrl+S (Mac: ⌘S) ile "yalnızca HTML" olarak kaydet. Liste birkaç sayfaysa her birini kaydedip hepsini birden seç. Film Defterim yedeği (.json) de buradan yüklenir.</p>
+  <p><b>turkcealtyazi.org listesi:</b> Liste sayfanı tarayıcıda aç, Ctrl+S (Mac: ⌘S) ile "yalnızca HTML" olarak kaydet. Liste birkaç sayfaysa her birini kaydedip hepsini birden seç. İzSayfa yedeği (.json) de buradan yüklenir.</p>
   <input id="files" type="file" multiple accept=".html,.htm,.json" aria-label="Dosya seç">
   <label for="paste">ya da her satıra bir film yaz: Film Adı (2010)</label>
   <textarea id="paste" rows="3"></textarea>
@@ -186,9 +189,17 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)
   <div class="row end"><button data-close>Kapat</button><button class="primary" id="doImport">Seçilenleri aktar</button></div>
 </dialog>
 
+<dialog id="delAcc">
+  <h2>Hesabımı sil</h2>
+  <p>Buluttaki tüm kayıtların, notların, puanların ve giriş hesabın kalıcı olarak silinir. Bu cihazdaki liste de temizlenir. Geri alınamaz.</p>
+  <p class="mut">Listeni saklamak istiyorsan önce menüden "Yedek indir"e bas. Onaylamak için Google hesabınla yeniden giriş istenir.</p>
+  <p id="delState" role="status"></p>
+  <div class="row end"><button data-close>Vazgeç</button><button class="primary" id="delConfirm">Kalıcı olarak sil</button></div>
+</dialog>
+
 <dialog id="set">
   <h2>Afiş ayarı</h2>
-  <p>Afişler ve film araması <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">TMDB</a> üzerinden gelir. Ücretsiz üye ol, Ayarlar → API bölümünden anahtar al ve buraya yapıştır.</p>
+  <p>Bu ayar isteğe bağlıdır: giriş yaptığında arama ve afişler hazır gelir. Kendi anahtarını kullanmak istersen: afişler ve film araması <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">TMDB</a> üzerinden gelir. Ücretsiz üye ol, Ayarlar → API bölümünden anahtar al ve buraya yapıştır.</p>
   <label for="key">API anahtarı veya erişim jetonu</label><input id="key" autocomplete="off">
   <p class="mut">Giriş yaptıysan anahtar kendi hesabınla cihazların arasında eşitlenir; yedeğe eklenmez. Bu uygulama TMDB API'sini kullanır; TMDB tarafından onaylanmış veya desteklenmiş değildir.</p>
   <div class="row end"><button id="fill">Eksik afişleri tamamla</button><button data-close>Kapat</button><button class="primary" id="saveKey">Kaydet</button></div>
@@ -342,8 +353,10 @@ $('del').onclick=()=>{
   const i=films.indexOf(editing);if(i>=0)films.splice(i,1);persist();$('edit').close();render();
 };
 
+let sharedKey='';
+const apiKey=()=>read(KEY,'')||sharedKey;
 async function tmdb(path,params={}){
-  const k=read(KEY,'');if(!k)throw Error('Önce "Afiş ayarı"ndan TMDB anahtarını gir.');
+  const k=apiKey();if(!k)throw Error('Arama ve afişler için menüden Google ile giriş yap.');
   const u=new URL('https://api.themoviedb.org/3'+path),headers={};
   Object.entries({language:'tr-TR',...params}).forEach(([a,b])=>b&&u.searchParams.set(a,b));
   if(k.startsWith('eyJ'))headers.Authorization='Bearer '+k;else u.searchParams.set('api_key',k);
@@ -447,7 +460,7 @@ $('doImport').onclick=()=>{
   const pick=boxes().filter(b=>b.checked).map(b=>found[b.dataset.i]);if(!pick.length)return;
   films.unshift(...pick.map(incoming));
   const ok=persist();found=[];preview();$('imp').close();render();
-  if(ok){say(`${pick.length} film aktarıldı.`);if(read(KEY,''))fill()}
+  if(ok){say(`${pick.length} film aktarıldı.`);if(apiKey())fill()}
 };
 
 $('expBtn').onclick=()=>{
@@ -559,14 +572,20 @@ function pushKey(){
   if(db&&user)db.doc(`users/${user.uid}/meta/settings`).set({tmdbKey:read(KEY,'')}).catch(e=>status('Anahtar eşitlenemedi: '+e.code));
 }
 function start(u){
-  stops.forEach(s=>s());stops=[];ready=false;inflight.clear();user=u;
+  stops.forEach(s=>s());stops=[];ready=false;inflight.clear();user=u;sharedKey='';
+  $('delAccBtn').hidden=!u;
+  if(u&&sync.uid&&sync.uid!==u.uid){
+    if(films.length&&!confirm('Bu cihazdaki liste başka bir hesaba ait. Devam edersen cihazdan silinir ve bu hesabın listesi yüklenir. Eşitlenmemiş değişiklikler kaybolur. Devam edilsin mi?')){firebase.auth().signOut();return}
+    clearDevice();
+  }
   $('authBtn').textContent=u?'Çıkış yap':'Google ile giriş';
   if(!u){status('Giriş yapılmadı: liste yalnızca bu cihazda.');return}
   if(sync.uid!==u.uid)sync={uid:u.uid,merged:false,since:[0,0],shadow:{}};
   if(sync.v!==2){sync.v=2;sync.since=[0,0]}
   status('Buluta bağlanılıyor…');
-  const fail=e=>status(e.code==='permission-denied'?'Bu hesabın izni yok. Firestore kuralındaki e-posta adresini kontrol et.':'Eşitleme hatası: '+e.code);
+  const fail=e=>status(e.code==='permission-denied'?'Bu hesabın erişim izni yok.':'Eşitleme hatası: '+e.code);
   const since=new firebase.firestore.Timestamp(...sync.since);
+  db.doc('config/app').get().then(d=>{sharedKey=d.exists?d.data().tmdbKey||'':''}).catch(()=>{});
   stops.push(db.collection(`users/${u.uid}/films`).where('updatedAt','>',since).orderBy('updatedAt')
     .onSnapshot({includeMetadataChanges:true},receive,fail));
   stops.push(db.doc(`users/${u.uid}/meta/settings`).onSnapshot({includeMetadataChanges:true},snap=>{
@@ -575,6 +594,31 @@ function start(u){
     else if(read(KEY,''))pushKey();
   },fail));
 }
+function clearDevice(){
+  films=[];selected.clear();sync={uid:'',merged:false,since:[0,0],shadow:{},v:2};
+  try{[STORE,KEY,STATE].forEach(k=>localStorage.removeItem(k))}catch{}
+  render();
+}
+async function deleteAccount(){
+  const u=user;if(!u)return;
+  $('delConfirm').disabled=true;
+  try{
+    await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+    $('delState').textContent='Siliniyor…';
+    stops.forEach(s=>s());stops=[];ready=false;
+    const docs=(await db.collection(`users/${u.uid}/films`).get({source:'server'})).docs;
+    for(let i=0;i<docs.length;i+=400){const batch=db.batch();docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit()}
+    await db.doc(`users/${u.uid}/meta/settings`).delete();
+    await u.delete();
+    clearDevice();$('delAcc').close();say('Hesabın ve verilerin silindi.');
+  }catch(e){
+    $('delState').textContent='Silme tamamlanamadı: '+(e.code||e.message)+'. İnternetini kontrol edip tekrar dene.';
+  }
+  $('delConfirm').disabled=false;
+}
+$('delAccBtn').onclick=()=>{$('delState').textContent='';$('delAcc').showModal()};
+$('delConfirm').onclick=deleteAccount;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(window.firebase?.firestore){
   firebase.initializeApp(firebaseConfig);db=firebase.firestore();
   const auth=firebase.auth();
